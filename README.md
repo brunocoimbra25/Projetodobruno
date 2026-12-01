@@ -460,6 +460,10 @@ kubectl create secret generic spam-api-key -n mlops --from-literal=API_KEY='<sua
   e descrição do Pod. Não inclua segredos nem mensagens privadas nas capturas.
 - Os links permanentes das execuções verde/vermelha e o registro de verificações locais estão em
   [`docs/evidencias-ci.md`](docs/evidencias-ci.md).
+- O procedimento de rollback, o modelo pós-morte preenchido e as evidências da simulação local estão em
+  [`docs/plano-rollback.md`](docs/plano-rollback.md), [`docs/posmorte.md`](docs/posmorte.md) e
+  [`docs/evidencias/rollback-simulacao.md`](docs/evidencias/rollback-simulacao.md). A imagem v2 defeituosa
+  foi mantida apenas localmente e não deve ser publicada.
 - A atividade tem um integrante: Bruno Coimbra. Não há commits de um segundo integrante a declarar.
 
 ## Resolução de problemas
