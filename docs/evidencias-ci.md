@@ -5,6 +5,7 @@ As execuções estão disponíveis na aba Actions do GitHub:
 - [Pipeline verde em `main` (testes, Ruff, publicação e deploy condicional)](https://github.com/brunocoimbra25/Projetodobruno/actions/runs/45730549438)
 - [Pipeline vermelho controlado: expectativa do teste propositalmente incorreta](https://github.com/brunocoimbra25/Projetodobruno/actions/runs/45731036573)
 - [Pipeline verde depois de corrigir a expectativa](https://github.com/brunocoimbra25/Projetodobruno/actions/runs/45731149751)
+- [Pipeline verde do commit `3c95df0`: testes, lint, publicação e deploy no Render](https://github.com/brunocoimbra25/Projetodobruno/actions/runs/46568690124)
 
 A falha controlada foi feita apenas na branch `ci-evidence/red-demo`; a publicação da imagem
 foi ignorada nessa branch. O código correto permaneceu em `main` e foi validado com seis testes
@@ -17,6 +18,10 @@ A execução [CI do commit da tag `v2`](https://github.com/brunocoimbra25/Projet
 concluiu com sucesso. A API do GitHub indica `event=push`, `head_branch=v2` e o SHA `6afecda`; a
 consulta aos refs confirma que `v2` é uma **tag**, não uma branch. O CI verde valida os portões
 configurados, mas não substitui uma verificação HTTP do runtime dessa imagem.
+
+O push do commit `3c95df0` terminou em **2026-12-01T03:29:13Z** com todos os jobs verdes: `testes`,
+`lint`, `publicar` e `deploy_test`. Às **2026-12-01T03:31:18Z**, o health público do Render
+respondeu HTTP 200 com `versao=v4` e `ambiente=production`.
 
 ## Verificação local da imagem Docker
 

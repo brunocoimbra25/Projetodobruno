@@ -40,6 +40,8 @@ Todos os horários abaixo estão em UTC (`Z`). Os horários foram convertidos da
 | 2026-12-01T03:16:24Z | Consulta aos refs confirmou branches `main` e `ci-evidence/red-demo`; `v2` existe como tag no commit `6afecda`, não como branch. A execução CI associada à tag concluiu com sucesso. | `git ls-remote --heads/--tags origin` e API pública Actions; link em `docs/evidencias-ci.md` |
 | 2026-12-01T03:09:26Z | O pod de teste foi agendado com a referência `classificador-spam:professor-v2`; eventos registraram `ErrImageNeverPull` até 03:10:42Z porque a imagem ainda não existia localmente. O pod v4 antigo permaneceu disponível por `maxUnavailable: 0`. | Eventos do pod `spam-service-5dbdb4cd65-zgtf7` e estado do Deployment |
 | 2026-12-01T03:16:53Z | Imagem v4 restaurada e Deployment confirmado `1/1 Available`; o serviço voltou ao estado final esperado. | `kubectl get deployment/pods -n mlops` |
+| 2026-12-01T03:29:13Z | Workflow do commit `3c95df0` concluiu com `testes`, `lint`, `publicar` e `deploy_test` em sucesso. | [GitHub Actions run 46568690124](https://github.com/brunocoimbra25/Projetodobruno/actions/runs/46568690124) |
+| 2026-12-01T03:31:18Z | Health público do Render respondeu HTTP 200 com `versao=v4` e `ambiente=production`. | Consulta GET ao endpoint público, registrada em `docs/evidencias-ci.md` |
 
 **Tempo até detectar:** menos de 1 segundo no cenário controlado; a falha foi injetada e consultada no mesmo ciclo.
 **Tempo até recuperar:** 1 minuto e 49 segundos do primeiro erro à validação completa.
@@ -88,5 +90,5 @@ Todos os horários abaixo estão em UTC (`Z`). Os horários foram convertidos da
 - **Logs:** para o cenário local, já havia request ID, rota, status, duração, tipo e mensagem segura do erro; não faltou dado para correlacionar o 500. Manter a regra de não registrar conteúdo classificado nem segredo.
 - **Métricas:** `/metrics` tem requisições, 5xx e latência média. A métrica é acumulada em memória e reinicia com o pod; considerar janela/contagem por intervalo e métrica de memória/reinícios para triagem de OOM.
 - **Alertas:** automatizar aviso para mais de 5 erros 5xx/minuto, três falhas consecutivas de health, pods não Ready/CrashLoopBackOff e latência média >500 ms; definir destinatário/canal.
-- **Pipeline e deploy:** workflow possui dois portões independentes (`testes` e `lint`); publicação depende de ambos e o job `deploy_test` aciona o Render após publicação no push da `main`. As evidências CI existentes estão em `docs/evidencias-ci.md`; verificar execuções verde/vermelha online após o próximo push autorizado.
+- **Pipeline e deploy:** workflow possui dois portões independentes (`testes` e `lint`); publicação depende de ambos e `deploy_test` aciona o Render após publicar no push da `main`. O run `46568690124` concluiu os quatro jobs com sucesso; o health público depois respondeu v4/production com HTTP 200. As evidências verde/vermelha estão em `docs/evidencias-ci.md`.
 - **Operação:** probes `/health` e `/ready` foram vistas em `kubectl describe`; o CronJob `spam-health-check` executou com status HTTP 200; o procedimento de rollback local foi exercitado e validado.
