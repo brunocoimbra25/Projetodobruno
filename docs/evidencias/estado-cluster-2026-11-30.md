@@ -60,3 +60,18 @@ GET https://projetodobruno.onrender.com/health
 HTTP 200
 {"status":"ok","versao":"v4","ambiente":"production"}
 ```
+
+## Verificação posterior da v2 remota e restauração
+
+Em **2026-12-01T03:16:24Z**, a consulta read-only aos refs remotos mostrou branches `main` e
+`ci-evidence/red-demo`, e tags `v1` (`820e938`) e `v2` (`6afecda`). A tag v2 tem execução de CI
+concluída com sucesso, mas não havia uma branch v2. O build local isolado da tag não terminou; não
+foi possível verificar seu comportamento HTTP e nenhuma causa foi atribuída a ela.
+
+Às **2026-12-01T03:09:26Z**, durante a preparação, o Deployment recebeu temporariamente a
+referência local `classificador-spam:professor-v2`, que ainda não existia no Docker Desktop. Os
+eventos registraram `ErrImageNeverPull` até **2026-12-01T03:10:42Z**; o pod antigo permaneceu
+`1/1 Running` e `Available=1` graças a `maxUnavailable: 0`. Isso foi um erro de preparação do
+exercício, não evidência de defeito na tag.
+Às **2026-12-01T03:16:53Z**, a imagem `classificador-spam:version4` foi restaurada e o Deployment
+voltou a `1/1 Available`. O Render não foi alterado.

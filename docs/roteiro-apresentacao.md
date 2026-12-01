@@ -25,7 +25,7 @@ Mostrar: [estado do cluster e probes](evidencias/estado-cluster-2026-11-30.md), 
 
 ## 5. Limites e próximos passos (aprox. 30 s)
 
-> “A simulação documentada foi local. Na última consulta, o remoto tinha `main` e `ci-evidence/red-demo`, mas não a branch v2 do professor. Quando ela existir, a triagem deve usar os sinais observáveis sem ler o diff antes de registrar hipóteses. A evidência atual do Render responde v4/production com HTTP 200.”
+> “A simulação funcional documentada foi local. Na consulta ao remoto, não havia branch v2; havia uma tag v2 com CI verde. O build da tag não concluiu, então não atribuímos a ela a falha nem confirmamos seu runtime. Quando o professor disponibilizar a branch ou uma imagem executável, a triagem deve usar sinais observáveis sem ler o diff. O Render continuou em v4/production com HTTP 200.”
 
 ## Perguntas
 

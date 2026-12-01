@@ -1,4 +1,4 @@
-# Relatório técnico — falha simulada no `/predict` da v2 local
+# Relatório técnico — simulação local e verificação da v2 remota
 
 **Data:** 2026-11-30 (Manaus)
 **Ambiente:** cluster Kubernetes local do Docker Desktop (`docker-desktop`, namespace `mlops`)
@@ -37,6 +37,9 @@ Todos os horários abaixo estão em UTC (`Z`). Os horários foram convertidos da
 | 2026-12-01T02:27:00Z | Recuperação: health 200, predict comum 200, texto vazio 422, 5xx=0 e nenhum ERROR recente. | HTTP, `/metrics` e logs da réplica ativa |
 | 2026-12-01T02:39:48Z | Estado atual conferido: nó Ready, pod 1/1 Running, rollout concluído, imagem version4. | `docs/evidencias/estado-cluster-2026-11-30.md` |
 | 2026-12-01T02:58:41Z | Health público do Render confirmou HTTP 200, v4/production. | GET público a `/health`, saída em `docs/evidencias/estado-cluster-2026-11-30.md` |
+| 2026-12-01T03:16:24Z | Consulta aos refs confirmou branches `main` e `ci-evidence/red-demo`; `v2` existe como tag no commit `6afecda`, não como branch. A execução CI associada à tag concluiu com sucesso. | `git ls-remote --heads/--tags origin` e API pública Actions; link em `docs/evidencias-ci.md` |
+| 2026-12-01T03:09:26Z | O pod de teste foi agendado com a referência `classificador-spam:professor-v2`; eventos registraram `ErrImageNeverPull` até 03:10:42Z porque a imagem ainda não existia localmente. O pod v4 antigo permaneceu disponível por `maxUnavailable: 0`. | Eventos do pod `spam-service-5dbdb4cd65-zgtf7` e estado do Deployment |
+| 2026-12-01T03:16:53Z | Imagem v4 restaurada e Deployment confirmado `1/1 Available`; o serviço voltou ao estado final esperado. | `kubectl get deployment/pods -n mlops` |
 
 **Tempo até detectar:** menos de 1 segundo no cenário controlado; a falha foi injetada e consultada no mesmo ciclo.
 **Tempo até recuperar:** 1 minuto e 49 segundos do primeiro erro à validação completa.
@@ -47,18 +50,19 @@ Todos os horários abaixo estão em UTC (`Z`). Os horários foram convertidos da
 - [Estado atual do cluster](evidencias/estado-cluster-2026-11-30.md).
 - [Caderno de comandos e investigação](comandos-diagnostico.md).
 - Não foram incluídas capturas de tela binárias nesta execução; os resultados e trechos de log foram copiados como texto. Os logs foram sanitizados: não incluem texto classificado, API key, token ou dado pessoal.
-- A única evidência da branch remota observada foi a lista de nomes de branches. No momento da consulta, estavam visíveis `main` e `ci-evidence/red-demo`; não havia uma branch v2 do professor para investigar. O relatório descreve a simulação local anterior, não atribui o defeito a uma branch do professor e não usa leitura de diff como evidência.
+- A lista de refs remotos mostrou as branches `main` e `ci-evidence/red-demo`, e as tags `v1` e `v2`. Portanto, não havia uma branch v2 do professor para investigar; havia uma tag v2 no commit `6afecda`. A execução de CI dessa tag passou, o que não comprova o comportamento HTTP. O build local da tag não terminou, então não foi possível implantá-la e observar suas rotas. Nenhum diff foi aberto.
+- Durante a preparação, uma tentativa de usar uma imagem local ainda inexistente criou um pod `ErrImageNeverPull`. O pod v4 anterior permaneceu disponível, o Render não foi alterado e a imagem v4 foi restaurada. Esse erro foi de procedimento da simulação e não é evidência contra a tag v2.
 
 ## 5. Causa provável
 
-**Confirmada para a imagem local de treinamento:** a requisição de texto vazio atingiu um caminho que lançou `RuntimeError`; o servidor transformou a exceção em 500. A confirmação se baseia na reprodução HTTP, no incremento `erros_5xx=1` e no evento JSON correspondente. Não é uma conclusão sobre a branch do professor, que ainda não estava disponível no remoto.
+**Confirmada somente para a imagem local de treinamento anterior:** a requisição de texto vazio atingiu um caminho que lançou `RuntimeError`; o servidor transformou a exceção em 500. A confirmação se baseia na reprodução HTTP, no incremento `erros_5xx=1` e no evento JSON correspondente. Para a tag remota `v2`, não há causa confirmada: o build não concluiu e não houve teste de runtime. A branch v2 mencionada no exercício não estava nos refs remotos consultados.
 
 | Hipótese | Evidência que confirma | Evidência que descarta | Conclusão |
 |---|---|---|---|
 | Falha funcional na imagem v2 local | `/predict` vazio 500; log `RuntimeError`; `/metrics` 5xx subiu para 1; health ficou 200. | Classificação comum voltou a 200 após rollback v1. | Confirmada para a simulação local. |
 | Falta de configuração/Secret | Não há evidência de variável obrigatória ausente no log do pod saudável v2. | V2 estava Running/Ready e atendia `/health`; não houve `CrashLoopBackOff` na reprodução válida. | Descartada para o 500 observado. |
 | OOM/memória | Manifesto tem limite 256Mi. | Na reprodução válida não houve `OOMKilled`, reinício ou latência anormal; log registrou `RuntimeError`. | Descartada para o 500 observado. |
-| Defeito na branch v2 do professor | Nenhuma branch de professor foi listada no remoto. | Não existe evidência de checkout/deploy dessa branch. | Não avaliada; não inferir causa. |
+| Defeito na v2 remota do professor | Não há branch v2; há uma tag v2 e CI verde no commit `6afecda`. | Build local da tag não concluiu; não houve deploy/HTTP de runtime dessa tag. | Não avaliada; pedir ao professor a branch correta ou imagem executável. |
 
 ## 6. Mitigação e recuperação
 
@@ -66,6 +70,7 @@ Todos os horários abaixo estão em UTC (`Z`). Os horários foram convertidos da
 - **Comando:** `kubectl rollout undo deployment/spam-service -n mlops --to-revision=1`.
 - **Validação:** rollout concluído; `/health=200`; POST comum em `/predict=200`; entrada vazia voltou a 422; métrica manteve 5xx em zero; latência média observada de 1,8–1,9 ms; sem novos ERROR na réplica ativa.
 - **Estado final local:** manifesto atual reaplicado; Deployment usa `classificador-spam:version4`, pod `1/1 Running`, `/health=200`.
+- **Simulação da tag remota v2:** não concluída. A referência de imagem temporária ausente provocou `ErrImageNeverPull` no pod novo; o pod v4 antigo manteve `Available=1`, e a v4 foi restaurada às `2026-12-01T03:16:53Z`.
 - **Comunicação:** ainda não há segundo integrante informado. O professor ainda precisa ser convidado ao repositório; convite não foi enviado nesta execução.
 
 ## 7. Ações corretivas e preventivas

@@ -13,6 +13,11 @@ locais e seis testes no container Linux Python 3.12, além do Ruff.
 Em 2026-12-01T02:58:41Z, `/health` do Render retornou HTTP 200 com `versao=v4` e
 `ambiente=production`. Consulte a [URL pública de health](https://projetodobruno.onrender.com/health).
 
+A execução [CI do commit da tag `v2`](https://github.com/brunocoimbra25/Projetodobruno/actions/runs/45731955969)
+concluiu com sucesso. A API do GitHub indica `event=push`, `head_branch=v2` e o SHA `6afecda`; a
+consulta aos refs confirma que `v2` é uma **tag**, não uma branch. O CI verde valida os portões
+configurados, mas não substitui uma verificação HTTP do runtime dessa imagem.
+
 ## Verificação local da imagem Docker
 
 Imagem: `classificador-spam:version4`. O container ficou `Healthy` com a porta
