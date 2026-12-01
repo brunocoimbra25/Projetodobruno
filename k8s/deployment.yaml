@@ -40,7 +40,6 @@ spec:
                 secretKeyRef:
                   name: spam-api-key
                   key: API_KEY
-                  optional: true
           resources:
             requests:
               cpu: "100m"

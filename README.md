@@ -106,17 +106,9 @@ python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-O `.env.example` já fornece valores locais de exemplo. Depois de copiá-lo, o `.env` deve conter:
-
-```dotenv
-APP_ENV=dev
-MODEL_VERSION=v3
-IMAGE_TAG=version3
-API_KEY=chave-ficticia-123
-```
-
-Essa chave é apenas um exemplo para desenvolvimento; substitua-a por outra chave fictícia se
-compartilhar o ambiente. Não use uma chave real neste arquivo nem a envie ao Git.
+O `.env.example` contém valores não secretos, mas deixa `API_KEY` vazia. Depois de copiá-lo,
+gere e configure uma chave aleatória forte conforme a seção [Configuração](#configuração). Sem
+essa configuração, `/predict` permanece bloqueada.
 
 Inicie o servidor:
 
@@ -222,22 +214,35 @@ porta local `8000` já estiver ocupada, encerre o outro serviço antes de inicia
 
 ## Configuração
 
-O arquivo `.env.example` serve como ponto de partida e contém uma chave fictícia para uso local.
-Copie-o para `.env` e troque os valores se necessário.
-O `.gitignore` exclui `.env` do Git. Variáveis definidas diretamente no ambiente do sistema têm
-prioridade sobre os valores do arquivo `.env`.
+O arquivo `.env.example` contém apenas nomes de variáveis e deixa `API_KEY` vazia. Copie-o para
+`.env` e configure uma chave aleatória com pelo menos 32 caracteres antes de usar `/predict`.
+O `.gitignore` e o `.dockerignore` excluem `.env` e suas variantes; variáveis definidas no ambiente
+do sistema têm prioridade sobre as do arquivo `.env`.
+
+Gere a chave localmente sem colocá-la no código ou no Git:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+Copie o resultado para `API_KEY` em `.env` e mantenha esse valor fora de mensagens, capturas de
+tela, logs e histórico de comandos compartilhado. Para o Render, cadastre-o como variável secreta
+`API_KEY` nas configurações do serviço. O cliente autorizado recebe a chave por um canal seguro.
 
 | Variável | Exemplo | Descrição |
 |---|---|---|
 | `APP_ENV` | `dev` | Nome do ambiente devolvido por `/health`. |
 | `MODEL_VERSION` | `v3` | Versão incluída nas respostas e mostrada na página. |
 | `IMAGE_TAG` | `version3` | Tag da imagem Docker. Incremente a cada nova versão para manter as imagens anteriores identificáveis. |
-| `API_KEY` | `chave-ficticia-123` | Se preenchida, protege `/predict` com o cabeçalho `X-API-Key`. Deixe vazia para desativar a exigência localmente. |
+| `API_KEY` | configurada localmente | Obrigatória para `/predict`; use uma chave aleatória com pelo menos 32 caracteres. Ausente/fraca no servidor: HTTP `503`; ausente/incorreta na solicitação: HTTP `401`. |
 | `MODEL_PATH` | `model/modelo.joblib` | Caminho opcional para outro arquivo de modelo. |
 
-Em uma hospedagem, configure essas variáveis nas configurações do serviço. Não publique o arquivo
-`.env` nem coloque chaves no HTML, no JavaScript ou no histórico do Git. O endpoint `/health` é
-público mesmo quando `API_KEY` está configurada.
+Em uma hospedagem, configure `API_KEY` como variável secreta no painel do serviço. A página solicita
+a chave ao operador, usa um campo mascarado e a envia no cabeçalho `X-API-Key` (HTTPS em produção;
+HTTP somente no loopback local). Ela não é
+embutida no HTML/JavaScript nem salva no armazenamento do navegador. `/health`, `/ready` e
+`/metrics` permanecem públicos para health checks e operação; apenas `/predict` faz classificação
+e exige autenticação.
 
 ## API
 
@@ -255,14 +260,15 @@ Não exige chave. Exemplo de resposta:
 
 ### `POST /predict`
 
-Recebe um texto. Se `API_KEY` estiver preenchida, envie também o cabeçalho `X-API-Key`.
+Recebe um texto e sempre exige o cabeçalho `X-API-Key`. Sem configuração segura no servidor,
+responde `503`; sem chave na solicitação ou com chave incorreta, responde `401`.
 
 Exemplo de requisição:
 
 ```http
 POST /predict HTTP/1.1
 Content-Type: application/json
-X-API-Key: chave-ficticia-123
+X-API-Key: <chave obtida por canal seguro>
 
 {"texto":"Parabéns! Você ganhou um prêmio. Clique no link para resgatar."}
 ```
@@ -279,17 +285,18 @@ Exemplo de resposta:
 
 O valor `probabilidade` é a probabilidade estimada para o rótulo retornado, entre `0` e `1`.
 O corpo precisa conter `texto` com até 2.000 caracteres. Campo ausente, texto vazio ou apenas
-com espaços recebe erro HTTP `422`. Sem chave ou com chave incorreta, a API responde `401`.
+com espaços recebe erro HTTP `422`.
 
 Teste rápido no PowerShell, depois de iniciar o servidor (troque a chave se alterou `.env`):
 
 ```powershell
-$headers = @{ "X-API-Key" = "chave-ficticia-123" }
+if (-not $env:API_KEY) { throw "Configure API_KEY a partir do seu gerenciador seguro de segredos." }
+$headers = @{ "X-API-Key" = $env:API_KEY }
 $body = @{ texto = "Você ganhou um prêmio! Clique para resgatar." } | ConvertTo-Json
 Invoke-RestMethod -Uri http://localhost:8000/predict -Method Post -Headers $headers -ContentType "application/json" -Body $body
 ```
 
-Se `API_KEY` estiver vazia, remova `-Headers $headers` do comando.
+Não coloque o valor literal da chave no comando ou em scripts versionados.
 
 ## Modelo e dados
 
@@ -338,11 +345,11 @@ O serviço Render `Projetodobruno` está conectado ao repositório `brunocoimbra
 branch `main`, e o deploy inicial foi concluído com sucesso. No plano gratuito, a instância pode
 hibernar após inatividade e levar alguns segundos para responder à primeira requisição.
 
-No painel do serviço Render, configure as variáveis de ambiente `APP_ENV=production` e
-`MODEL_VERSION=v4`. Em produção, `/docs`, `/redoc` e `/openapi.json` ficam desativados; a página e
-as rotas usadas pela aplicação continuam disponíveis. Não configure uma `API_KEY` sem adaptar a
-página para enviá-la, pois isso bloquearia as classificações pela interface pública. A chave é
-opcional e não deve ser incluída neste repositório.
+No painel do serviço Render, configure `APP_ENV=production`, `MODEL_VERSION=v4` e `API_KEY` como
+variável secreta. Em produção, `/docs`, `/redoc` e `/openapi.json` ficam desativados. A página pede
+a chave ao operador e só a envia no cabeçalho HTTPS; ela nunca fica embutida nos arquivos servidos.
+Se `API_KEY` estiver ausente ou tiver menos de 32 caracteres, `/predict` responde `503` em vez de
+permitir classificação sem autenticação. Sem chave ou com valor incorreto, responde `401`.
 
 ## Testes, lint e CI
 
@@ -442,11 +449,11 @@ para investigação em `/metrics`. O projeto expõe os dados, mas não envia ale
 
 O manifesto usa `imagePullPolicy: Never` para testar a imagem local no Kubeadm. Não aplique esse
 manifesto a um cluster remoto: publique a imagem em um registry e altere a referência e a política
-de pull para o ambiente remoto. Se definir `API_KEY`, crie o Secret `spam-api-key` no namespace
-`mlops`; não versione valores reais:
+de pull para o ambiente remoto. O Secret `spam-api-key` é obrigatório no namespace `mlops`; crie-o
+usando o arquivo local `.env` (ignorado pelo Git) e sem copiar o valor da chave para o comando:
 
 ```powershell
-kubectl create secret generic spam-api-key -n mlops --from-literal=API_KEY='<sua-chave>'
+kubectl create secret generic spam-api-key -n mlops --from-env-file=.env
 ```
 
 ## Checklist de entrega e evidências
@@ -478,8 +485,11 @@ kubectl create secret generic spam-api-key -n mlops --from-literal=API_KEY='<sua
 - **A ativação do ambiente virtual é bloqueada no PowerShell:** use um terminal novo ou execute
   os comandos chamando diretamente `.\.venv\Scripts\python.exe -m pip ...` e
   `.\.venv\Scripts\uvicorn.exe app.main:app --reload` da pasta do projeto.
-- **Resposta `401`:** confira se o cabeçalho `X-API-Key` corresponde ao valor de `API_KEY` em
-  `.env`; reinicie o servidor depois de alterar a configuração.
+- **Resposta `401`:** confira se o cliente autorizado envia `X-API-Key` com o valor de `API_KEY`
+  obtido pelo canal seguro; nunca cole o segredo em logs ou prints.
+- **Resposta `503` em `/predict`:** o servidor está sem uma chave forte configurada. Cadastre
+  `API_KEY` no ambiente secreto do serviço e reinicie/reimplante; chamadas sem chave não são
+  liberadas como fallback.
 - **Resposta `422`:** envie um JSON com a propriedade `texto`, preenchida e com no máximo 2.000
   caracteres.
 - **A página não abre:** verifique se o Uvicorn continua rodando e se está acessando

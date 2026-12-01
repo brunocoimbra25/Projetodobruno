@@ -20,6 +20,7 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 APP_ENV = os.getenv("APP_ENV", "dev")
 MODEL_VERSION = os.getenv("MODEL_VERSION", "v1")
 API_KEY = os.getenv("API_KEY")
+API_KEY = API_KEY.strip() if API_KEY and API_KEY.strip() else None
 MODEL_PATH = Path(
     os.getenv(
         "MODEL_PATH",
@@ -180,7 +181,13 @@ def ver_metricas():
 
 @app.post("/predict")
 def predict(msg: Mensagem, x_api_key: str | None = Header(default=None)):
-    if API_KEY and (x_api_key is None or not hmac.compare_digest(x_api_key, API_KEY)):
+    # Fail closed: an unset or weak server key never disables authentication.
+    if API_KEY is None or len(API_KEY) < 32:
+        raise HTTPException(
+            status_code=503,
+            detail="Serviço temporariamente indisponível.",
+        )
+    if x_api_key is None or not hmac.compare_digest(x_api_key, API_KEY):
         raise HTTPException(status_code=401, detail="Chave de API inválida ou ausente.")
 
     probabilidades = modelo.predict_proba([msg.texto])[0]

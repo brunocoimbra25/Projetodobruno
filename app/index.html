@@ -72,9 +72,9 @@
       <form class="card" id="form">
         <h2>Teste uma mensagem</h2>
         <div class="field">
-          <label for="api-key">Chave de API <span style="font-weight:400;color:var(--muted)">(se exigida)</span></label>
-          <input id="api-key" type="password" autocomplete="off" placeholder="Digite sua chave de API">
-          <p class="hint">A chave é enviada apenas à API nesta solicitação.</p>
+          <label for="api-key">Chave de API</label>
+          <input id="api-key" type="password" autocomplete="off" required placeholder="Digite sua chave de API">
+          <p class="hint">Obrigatória para classificar. Não fica salva; em produção, é enviada no cabeçalho HTTPS.</p>
         </div>
         <div class="field">
           <label for="message">Mensagem</label>
@@ -159,13 +159,19 @@
         error.hidden = false;
         return;
       }
+      const apiKey = keyInput.value.trim();
+      if (!apiKey) {
+        error.textContent = "Informe sua chave de API para classificar.";
+        error.hidden = false;
+        keyInput.focus();
+        return;
+      }
 
       submit.disabled = true;
       submit.textContent = "Analisando…";
       const inicio = performance.now();
       try {
-        const headers = { "Content-Type": "application/json" };
-        if (keyInput.value) headers["X-API-Key"] = keyInput.value;
+        const headers = { "Content-Type": "application/json", "X-API-Key": apiKey };
         const response = await fetch("/predict", {
           method: "POST",
           headers,
@@ -174,6 +180,7 @@
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
           if (response.status === 401) throw new Error("Chave de API inválida ou ausente. Confira a chave e tente novamente.");
+          if (response.status === 503) throw new Error("Serviço temporariamente indisponível. A configuração da chave precisa ser verificada.");
           const detail = Array.isArray(data.detail) ? "Verifique o texto informado." : data.detail;
           throw new Error(detail || `A API respondeu com erro ${response.status}.`);
         }
@@ -225,8 +232,13 @@
     document.querySelector("#load-test").addEventListener("click", async (event) => {
       const button = event.currentTarget;
       const status = document.querySelector("#ops-status");
-      const headers = { "Content-Type": "application/json" };
-      if (keyInput.value) headers["X-API-Key"] = keyInput.value;
+      const apiKey = keyInput.value.trim();
+      if (!apiKey) {
+        status.textContent = "Informe sua chave de API antes de gerar carga.";
+        keyInput.focus();
+        return;
+      }
+      const headers = { "Content-Type": "application/json", "X-API-Key": apiKey };
       button.disabled = true;
       button.textContent = "Enviando…";
       try {
