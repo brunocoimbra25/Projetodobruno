@@ -1,8 +1,10 @@
 # Pós-morte: simulação de rollback da imagem v2
 
-**Data:** 2026-11-30  
+**Data:** 2026-11-30 (Manaus)
 **Severidade:** SEV2 — `/predict` falhou na imagem v2 de teste.  
 **Ambiente:** cluster local Kubernetes do Docker Desktop; sem impacto em produção ou no Render.
+
+**Formato dos horários:** UTC (`Z`).
 
 ## Resumo e impacto
 
@@ -14,15 +16,15 @@ Nenhum usuário de produção foi afetado. Depois de validar a recuperação v1,
 
 | Hora (Manaus, UTC-4) | Evento |
 |---|---|
-| 16:27:29 | Baseline v1: `/health=200`, `/predict=200`, `erros_5xx=0`. |
-| 16:29:19 | Horário do terminal ao aplicar a imagem de teste v2. A leitura de relógio/idade do cluster divergiu depois; não calcular duração deste marco até o erro. |
-| Antes de 22:25:11 | A v2 corrigida estava `Running/Ready`; `/health` confirmou `v2/test` em um port-forward dedicado na porta 8001. |
-| 22:25:11 | Primeiro 500 controlado em `/predict` com texto vazio; `/health` 200; `/metrics` mostrou `erros_5xx=1`; log ERROR registrou `RuntimeError`. |
-| 22:25:11 | Problema detectado no mesmo ciclo de verificação (menos de 1 segundo, por ser injeção e observação deliberadas). |
-| 22:25:29 | Início do rollback para a revisão 1. |
-| 22:25:36 | Rollout v1 concluído. |
-| 22:27:00 | Recuperação validada: `/health=200`, `/predict=200`, vazio `422`, `erros_5xx=0`, latência média de 1,8–1,9 ms e nenhum ERROR recente na réplica ativa. |
-| Após 22:27 | Manifesto do projeto reaplicado; cluster local voltou a `classificador-spam:version4`, pod `Ready`, `/health=200`. |
+| 2026-11-30T20:27:29Z | Baseline v1: `/health=200`, `/predict=200`, `erros_5xx=0`. |
+| 2026-11-30T20:29:19Z | Horário do terminal ao aplicar a imagem de teste v2. A leitura de relógio/idade do cluster divergiu depois; não calcular duração deste marco até o erro. |
+| 2026-12-01T02:25:11Z | A v2 corrigida estava `Running/Ready`; `/health` confirmou `v2/test` em um port-forward dedicado na porta 8001. |
+| 2026-12-01T02:25:11Z | Primeiro 500 controlado em `/predict` com texto vazio; `/health` 200; `/metrics` mostrou `erros_5xx=1`; log ERROR registrou `RuntimeError`. |
+| 2026-12-01T02:25:11Z | Problema detectado no mesmo ciclo de verificação (menos de 1 segundo, por ser injeção e observação deliberadas). |
+| 2026-12-01T02:25:29Z | Início do rollback para a revisão 1. |
+| 2026-12-01T02:25:36Z | Rollout v1 concluído. |
+| 2026-12-01T02:27:00Z | Recuperação validada: `/health=200`, `/predict=200`, vazio `422`, `erros_5xx=0`, latência média de 1,8–1,9 ms e nenhum ERROR recente na réplica ativa. |
+| 2026-12-01T02:39:48Z | Manifesto do projeto reaplicado; cluster local voltou a `classificador-spam:version4`, pod `Ready`, `/health=200`. |
 
 **Tempo até detectar:** menos de 1 segundo a partir do primeiro erro observado.  
 **Tempo até recuperar:** 1 minuto e 49 segundos do primeiro erro à validação completa da recuperação.

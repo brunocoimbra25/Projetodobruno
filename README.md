@@ -464,6 +464,11 @@ kubectl create secret generic spam-api-key -n mlops --from-literal=API_KEY='<sua
   [`docs/plano-rollback.md`](docs/plano-rollback.md), [`docs/posmorte.md`](docs/posmorte.md) e
   [`docs/evidencias/rollback-simulacao.md`](docs/evidencias/rollback-simulacao.md). A imagem v2 defeituosa
   foi mantida apenas localmente e não deve ser publicada.
+- Para triagem de incidentes, consulte o [caderno de comandos e investigação](docs/comandos-diagnostico.md)
+  e o [relatório técnico da simulação local](docs/relatorio-tecnico.md). A verificação recente do
+  cluster está em [`docs/evidencias/estado-cluster-2026-11-30.md`](docs/evidencias/estado-cluster-2026-11-30.md).
+- O [roteiro de apresentação](docs/roteiro-apresentacao.md) organiza a explicação para apresentação solo,
+  pois o projeto tem apenas um integrante informado.
 - A atividade tem um integrante: Bruno Coimbra. Não há commits de um segundo integrante a declarar.
 
 ## Resolução de problemas

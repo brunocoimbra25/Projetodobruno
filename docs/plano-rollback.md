@@ -54,6 +54,41 @@ Próxima atualização: HH:MM
 3. Se não houve mudança recente, investigar configuração, recursos e dependências; reiniciar ou escalar apenas quando isso for a mitigação adequada.
 4. Validar a recuperação em todos os casos. Na dúvida entre corrigir durante o incidente e reverter, reverter primeiro.
 
+## Checklist de investigação e incidente
+
+Siga sempre esta sequência e registre fatos com horário e fonte:
+
+1. **Observar:** descreva o sintoma percebido. Identifique rota, status, mensagem segura e impacto observado.
+2. **Delimitar:** responda às quatro perguntas:
+   - O que mudou recentemente: imagem, Deployment, ConfigMap/Secret ou carga?
+   - Quando começou: compare o primeiro sinal com deploys e alterações registrados.
+   - Quem é afetado: todas as requisições ou parte delas? Uma rota ou todas?
+   - O que mostram em conjunto logs, `/metrics`, pods, probes e eventos?
+3. **Levantar hipóteses:** liste causas compatíveis com os sinais, sem tratá-las como fatos.
+4. **Testar:** para cada hipótese, registre evidência que a confirme e que a descarte. Evite expor texto de mensagens, API keys ou valores de Secret.
+5. **Confirmar e agir:** só declare causa confirmada quando houver evidência suficiente; escolha rollback ou correção, registre decisor/horário e valide saúde e função.
+
+### Checklist durante o incidente
+
+- [ ] Confirmar impacto e severidade SEV1–SEV4.
+- [ ] Registrar horário do primeiro sinal, deploy, detecção, decisão, início/fim de mitigação e validação; anotar a fonte de cada horário.
+- [ ] Comparar logs, métricas e eventos no mesmo intervalo; observar se `/health` verde esconde falha em `/predict`.
+- [ ] Preencher o caderno `docs/comandos-diagnostico.md` (Hora | Observação | Hipótese | Teste | Resultado).
+- [ ] Se a falha seguir mudança recente e afetar usuários, priorizar `rollout undo`; não aguardar a causa exata para conter SEV1/SEV2.
+- [ ] Se a causa for configuração, reaplicar ConfigMap/Secret correto e reiniciar os pods; `rollout undo` não reverte esses objetos.
+- [ ] Validar `/health=200`, classificação esperada, ausência de novos 5xx/ERROR e pod `Ready`.
+- [ ] Salvar saídas/logs sanitizados e atualizar o pós-morte sem atribuir culpa.
+
+### Evidências que confirmam ou descartam hipóteses
+
+| Hipótese | Sinais que apoiam | Sinais que enfraquecem/descartam | Ação inicial |
+|---|---|---|---|
+| Imagem com defeito | 5xx sobem após deploy; `/health` pode seguir 200; log de erro e rota coincidem | Erro já existia antes do deploy ou a imagem ativa não mudou | Reverter para revisão estável e validar `/predict` |
+| Configuração/Secret incorreto | `CrashLoopBackOff`; `kubectl logs --previous` indica variável ausente; rollout não avança | Pod Ready com configuração presente e falha funcional isolada | Corrigir o objeto de configuração, aplicar e reiniciar pods |
+| Limite de memória insuficiente ou consumo crescente | `OOMKilled`, exit code 137, reinícios e memória/latência crescendo até o limite | Sem reinícios/OOM e consumo estável durante o incidente | Conter com rollback; depois ajustar código/limites e testar carga |
+
+Quando um cenário ocorrer, completar a tabela no relatório técnico com evidência dos dois lados. Não inferir que a falha é da v2 só porque coincidiu com um deploy: confirme a imagem ativa, o horário e o comportamento.
+
 ## Diagnóstico por tipo de falha
 
 | Falha | Sintomas | Onde olhar | Ação |

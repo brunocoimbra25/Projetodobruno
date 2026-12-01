@@ -8,7 +8,7 @@
 
 - `spam-service:v1`: código estável do projeto no momento do exercício; label OCI `v1`.
 - `spam-service:v2`: cópia temporária do código com validação de texto vazio removida e uma exceção deliberada nesse caso; label OCI `v2`.
-- A cópia defeituosa foi criada em `.rollback-v2-build/` somente para construir a imagem. Ela não alterou `app/main.py` e será removida após registrar as evidências.
+- A cópia defeituosa foi criada em `.rollback-v2-build/` somente para construir a imagem. Ela não alterou `app/main.py`; o diretório temporário foi removido após o build.
 - O cluster usa containerd e `imagePullPolicy: Never`; foi necessário importar as tags para o nó `desktop-control-plane`. As imagens permaneceram locais.
 
 ## Baseline v1
@@ -16,14 +16,14 @@
 Manifesto implantado com `spam-service:v1`; pod `spam-service-785c6bcbc5-xtxrb` ficou `1/1 Running` e `Ready`.
 
 ```text
-[2026-11-30 16:27:29 -04:00] BASELINE health=200 body={"status":"ok","versao":"v1","ambiente":"test"}
-[2026-11-30 16:27:29 -04:00] BASELINE predict=200 body={"rotulo":"nao_spam","probabilidade":0.6249,"versao":"v1"}
-[2026-11-30 16:27:29 -04:00] BASELINE metrics={"requisicoes":282,"erros_5xx":0,"latencia_media_ms":1.7}
+[2026-11-30T20:27:29Z] BASELINE health=200 body={"status":"ok","versao":"v1","ambiente":"test"}
+[2026-11-30T20:27:29Z] BASELINE predict=200 body={"rotulo":"nao_spam","probabilidade":0.6249,"versao":"v1"}
+[2026-11-30T20:27:29Z] BASELINE metrics={"requisicoes":282,"erros_5xx":0,"latencia_media_ms":1.7}
 ```
 
 ## Falha controlada na v2
 
-A atualização da v2 foi registrada no terminal às 16:29:19 -04. Durante a inicialização do cluster, o relógio do host e as idades exibidas pelo Kubernetes divergiram em várias horas. Por isso não uso esse horário para calcular o tempo entre deploy e detecção. O horário consistente do erro, rollback e recuperação foi registrado abaixo.
+A atualização da v2 foi registrada no terminal às `2026-11-30T20:29:19Z`. Durante a inicialização do cluster, o relógio do host e as idades exibidas pelo Kubernetes divergiram. Por isso esse horário não é usado para calcular o tempo entre deploy e detecção. O horário consistente do erro, rollback e recuperação foi registrado abaixo.
 
 Houve dois problemas de preparação, corrigidos antes da simulação observada:
 
@@ -33,17 +33,17 @@ Houve dois problemas de preparação, corrigidos antes da simulação observada:
 Após confirmar que o pod `spam-service-5787bd5f6b-4ngz2` estava `1/1 Running`, o envio proposital de texto vazio produziu:
 
 ```text
-[2026-11-30 22:25:11 -04:00] v2 health=200 body={"status":"ok","versao":"v2","ambiente":"test"}
-[2026-11-30 22:25:11 -04:00] PRIMEIRO_ERRO predict=500
+[2026-12-01T02:25:11Z] v2 health=200 body={"status":"ok","versao":"v2","ambiente":"test"}
+[2026-12-01T02:25:11Z] PRIMEIRO_ERRO predict=500
 {"detail":"Falha interna ao processar a solicitação.","request_id":"6b5b60df-d5fb-454b-aca0-cc078126a15e"}
-[2026-11-30 22:25:11 -04:00] v2 metrics={"requisicoes":257,"erros_5xx":1,"latencia_media_ms":2.0}
+[2026-12-01T02:25:11Z] v2 metrics={"requisicoes":257,"erros_5xx":1,"latencia_media_ms":2.0}
 spam-service:v2
 ```
 
 Linha ERROR sanitizada registrada pela aplicação:
 
 ```json
-{"hora":"2026-12-01T02:25:11.771239+00:00","nivel":"ERROR","mensagem":"requisicao_falhou","request_id":"6b5b60df-d5fb-454b-aca0-cc078126a15e","metodo":"POST","rota":"/predict","status":500,"duracao_ms":11.46,"erro_tipo":"RuntimeError","erro_mensagem":"Falha interna ao processar a solicitação."}
+{"hora":"2026-12-01T02:25:11Z","nivel":"ERROR","mensagem":"requisicao_falhou","request_id":"6b5b60df-d5fb-454b-aca0-cc078126a15e","metodo":"POST","rota":"/predict","status":500,"duracao_ms":11.46,"erro_tipo":"RuntimeError","erro_mensagem":"Falha interna ao processar a solicitação."}
 ```
 
 O corpo da mensagem classificada, API key e quaisquer dados pessoais não foram registrados.
@@ -61,14 +61,14 @@ kubectl rollout status deployment/spam-service -n mlops --timeout=180s
 Saída/horários:
 
 ```text
-[2026-11-30 22:25:29 -04:00] INICIO_ROLLBACK
+[2026-12-01T02:25:29Z] INICIO_ROLLBACK
 REVISION  CHANGE-CAUSE
 1         <none>
 2         <none>
 3         <none>
 deployment.apps/spam-service rolled back
 deployment "spam-service" successfully rolled out
-[2026-11-30 22:25:36 -04:00] FIM_ROLLBACK
+[2026-12-01T02:25:36Z] FIM_ROLLBACK
 image=spam-service:v1 model=v1
 spam-service-785c6bcbc5-wfkh2  1/1  Running  0  7s  10.244.0.8
 ```
@@ -76,12 +76,12 @@ spam-service-785c6bcbc5-wfkh2  1/1  Running  0  7s  10.244.0.8
 As primeiras chamadas imediatamente após o rollback falharam porque o port-forward anterior encerrou quando o endpoint do Service mudou. O túnel foi recriado na porta 8001 e as verificações seguintes chegaram ao pod v1:
 
 ```text
-[2026-11-30 22:27:00 -04:00] RECUPERACAO health=200 body={"status":"ok","versao":"v1","ambiente":"test"}
-[2026-11-30 22:27:00 -04:00] RECUPERACAO predict=200 body={"rotulo":"nao_spam","probabilidade":0.6249,"versao":"v1"}
-[2026-11-30 22:27:00 -04:00] RECUPERACAO predict_texto_vazio=422 (esperado 422, sem 5xx)
-[2026-11-30 22:27:00 -04:00] RECUPERACAO metrics1={"requisicoes":29,"erros_5xx":0,"latencia_media_ms":1.9}
-[2026-11-30 22:27:00 -04:00] RECUPERACAO metrics2={"requisicoes":32,"erros_5xx":0,"latencia_media_ms":1.8}
-[2026-11-30 22:27:00 -04:00] RECUPERACAO Nenhum ERROR na réplica ativa nos últimos 2 minutos.
+[2026-12-01T02:27:00Z] RECUPERACAO health=200 body={"status":"ok","versao":"v1","ambiente":"test"}
+[2026-12-01T02:27:00Z] RECUPERACAO predict=200 body={"rotulo":"nao_spam","probabilidade":0.6249,"versao":"v1"}
+[2026-12-01T02:27:00Z] RECUPERACAO predict_texto_vazio=422 (esperado 422, sem 5xx)
+[2026-12-01T02:27:00Z] RECUPERACAO metrics1={"requisicoes":29,"erros_5xx":0,"latencia_media_ms":1.9}
+[2026-12-01T02:27:00Z] RECUPERACAO metrics2={"requisicoes":32,"erros_5xx":0,"latencia_media_ms":1.8}
+[2026-12-01T02:27:00Z] RECUPERACAO Nenhum ERROR na réplica ativa nos últimos 2 minutos.
 spam-service:v1
 spam-service-785c6bcbc5-wfkh2  1/1  Running  0  93s  10.244.0.8
 ```

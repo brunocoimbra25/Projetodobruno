@@ -10,6 +10,9 @@ A falha controlada foi feita apenas na branch `ci-evidence/red-demo`; a publica�
 foi ignorada nessa branch. O código correto permaneceu em `main` e foi validado com seis testes
 locais e seis testes no container Linux Python 3.12, além do Ruff.
 
+Em 2026-12-01T02:58:41Z, `/health` do Render retornou HTTP 200 com `versao=v4` e
+`ambiente=production`. Consulte a [URL pública de health](https://projetodobruno.onrender.com/health).
+
 ## Verificação local da imagem Docker
 
 Imagem: `classificador-spam:version4`. O container ficou `Healthy` com a porta
@@ -19,7 +22,13 @@ comandos registrados, nos logs ou no Git.
 
 ## Kubernetes
 
-Os manifestos estão em `k8s/`. Não havia contexto Kubernetes configurado nesta máquina durante
-a validação (`kubectl config current-context` sem resultado), então não foi possível capturar
-uma saída real de `kubectl describe pod` nem confirmar Pods/CronJob em execução. O README traz os
-passos para criar o cluster Kubernetes do Docker Desktop e aplicar os arquivos.
+Os manifestos estão em `k8s/`. Em 2026-12-01T02:39:48Z, o contexto `docker-desktop`, nó
+`desktop-control-plane` (`Ready`), pod do `spam-service` (`1/1 Running`) e rollout foram
+confirmados. `kubectl describe pod` confirmou probes e recursos; a saída sanitizada está em
+[`evidencias/estado-cluster-2026-11-30.md`](evidencias/estado-cluster-2026-11-30.md).
+
+O CronJob `spam-health-check` (`*/5 * * * *`) foi aplicado às 2026-12-01T02:50:12Z. O primeiro
+Job terminou `Complete` (1/1, 4 s) e registrou `{"status":"health_check_ok","http_status":200}`.
+A evidência de probes, recursos, rollout e Job está em
+[`evidencias/estado-cluster-2026-11-30.md`](evidencias/estado-cluster-2026-11-30.md). O roteiro de
+diagnóstico está em [`comandos-diagnostico.md`](comandos-diagnostico.md).
